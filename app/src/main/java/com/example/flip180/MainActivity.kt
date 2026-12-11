@@ -16,13 +16,15 @@ import android.view.View
 import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
 
-    private lateinit var toggleBtn: Button
-    private lateinit var statusText: TextView
-    private lateinit var subText: TextView
+    private var toggleBtn: Button? = null
+    private var statusText: TextView? = null
+    private var subText: TextView? = null
 
     // 莫蘭迪藍紫色票
     private val bgColor = Color.parseColor("#F6F5FA")     // 淡紫白底
@@ -34,80 +36,112 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 狀態列顏色配合背景，並設為深色圖示避免白底白字
-        window.statusBarColor = bgColor
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.setSystemBarsAppearance(
-                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        }
+        try {
+            val serifBold = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            val serifNormal = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
 
-        // Android 13 以上請求通知權限，讓下拉通知列可以顯示「點此恢復正常方向」
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+            val rootLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setBackgroundColor(bgColor)
+                setPadding(dp(32), dp(48), dp(32), dp(48))
             }
+
+            // 標題
+            val titleText = TextView(this).apply {
+                text = "180° 螢幕倒轉"
+                textSize = 26f
+                typeface = serifBold
+                setTextColor(textDark)
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, dp(40))
+            }
+            rootLayout.addView(titleText)
+
+            // 圓角方形大按鈕
+            val btn = Button(this).apply {
+                textSize = 22f
+                typeface = serifBold
+                setTextColor(Color.WHITE)
+                elevation = dp(8).toFloat()
+                isAllCaps = false
+                layoutParams = LinearLayout.LayoutParams(dp(200), dp(200))
+                setOnClickListener { handleToggle() }
+            }
+            toggleBtn = btn
+            rootLayout.addView(btn)
+
+            // 目前狀態文字
+            val status = TextView(this).apply {
+                textSize = 18f
+                typeface = serifBold
+                setTextColor(textDark)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(36), 0, dp(8))
+            }
+            statusText = status
+            rootLayout.addView(status)
+
+            // 說明副標
+            val sub = TextView(this).apply {
+                textSize = 14f
+                typeface = serifNormal
+                setTextColor(textMuted)
+                gravity = Gravity.CENTER
+            }
+            subText = sub
+            rootLayout.addView(sub)
+
+            setContentView(rootLayout)
+            updateUI()
+
+            // 必須在 setContentView 之後再設定狀態列外觀與請求通知權限，避免閃退
+            rootLayout.post {
+                applyLightStatusBar()
+                requestNotificationPermissionIfNeeded()
+            }
+        } catch (t: Throwable) {
+            showCrashFallback(t)
         }
+    }
 
-        // Android 內建沒有 Windows 標楷體，以系統最接近的襯線字體 (Serif) 呈現
-        val serifBold = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-        val serifNormal = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-
-        val rootLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(bgColor)
-            setPadding(dp(32), dp(48), dp(32), dp(48))
+    private fun applyLightStatusBar() {
+        try {
+            window.statusBarColor = bgColor
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.insetsController?.setSystemBarsAppearance(
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            }
+        } catch (_: Throwable) {
         }
+    }
 
-        // 標題
-        val titleText = TextView(this).apply {
-            text = "180° 螢幕倒轉"
-            textSize = 26f
-            typeface = serifBold
-            setTextColor(textDark)
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(40))
+    private fun requestNotificationPermissionIfNeeded() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+                }
+            }
+        } catch (_: Throwable) {
         }
-        rootLayout.addView(titleText)
+    }
 
-        // 圓角方形大按鈕
-        toggleBtn = Button(this).apply {
-            textSize = 22f
-            typeface = serifBold
-            setTextColor(Color.WHITE)
-            elevation = dp(8).toFloat()
-            isAllCaps = false
-            layoutParams = LinearLayout.LayoutParams(dp(200), dp(200))
-            setOnClickListener { handleToggle() }
-        }
-        rootLayout.addView(toggleBtn)
-
-        // 目前狀態文字
-        statusText = TextView(this).apply {
-            textSize = 18f
-            typeface = serifBold
-            setTextColor(textDark)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(36), 0, dp(8))
-        }
-        rootLayout.addView(statusText)
-
-        // 說明副標
-        subText = TextView(this).apply {
+    private fun showCrashFallback(t: Throwable) {
+        val scroll = ScrollView(this)
+        val tv = TextView(this).apply {
+            setPadding(dp(20), dp(40), dp(20), dp(20))
+            setTextColor(Color.BLACK)
             textSize = 14f
-            typeface = serifNormal
-            setTextColor(textMuted)
-            gravity = Gravity.CENTER
+            text = "啟動發生錯誤：\n${t::class.java.name}: ${t.message}\n\n${t.stackTraceToString()}"
         }
-        rootLayout.addView(subText)
-
-        setContentView(rootLayout)
-        updateUI()
+        scroll.addView(tv)
+        setContentView(scroll)
     }
 
     override fun onStart() {
@@ -126,26 +160,34 @@ class MainActivity : Activity() {
     }
 
     private fun handleToggle() {
-        if (!Settings.canDrawOverlays(this)) {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName")
-            )
-            startActivity(intent)
-            return
-        }
+        try {
+            if (!Settings.canDrawOverlays(this)) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+                return
+            }
 
-        val serviceIntent = Intent(this, FlipService::class.java)
-        if (FlipService.isRunning) {
-            stopService(serviceIntent)
-        } else {
-            startForegroundService(serviceIntent)
-        }
+            val serviceIntent = Intent(this, FlipService::class.java)
+            if (FlipService.isRunning) {
+                stopService(serviceIntent)
+            } else {
+                startForegroundService(serviceIntent)
+            }
 
-        toggleBtn.postDelayed({ updateUI() }, 180)
+            toggleBtn?.postDelayed({ updateUI() }, 180)
+        } catch (t: Throwable) {
+            Toast.makeText(this, "無法切換方向：${t.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun updateUI() {
+        val btn = toggleBtn ?: return
+        val status = statusText ?: return
+        val sub = subText ?: return
+
         val isFlipped = FlipService.isRunning
         val btnShape = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -153,16 +195,16 @@ class MainActivity : Activity() {
             setColor(if (isFlipped) purpleColor else blueColor)
             setStroke(dp(3), Color.WHITE)
         }
-        toggleBtn.background = btnShape
+        btn.background = btnShape
 
         if (isFlipped) {
-            toggleBtn.text = "↻\n恢復正常方向"
-            statusText.text = "目前狀態：已倒轉 180°"
-            subText.text = "充電孔已在上方，下拉通知列也能點一下恢復"
+            btn.text = "↻\n恢復正常方向"
+            status.text = "目前狀態：已倒轉 180°"
+            sub.text = "充電孔已在上方，下拉通知列也能點一下恢復"
         } else {
-            toggleBtn.text = "180°\n啟動倒轉"
-            statusText.text = "目前狀態：正常直立"
-            subText.text = "點擊後將螢幕上下顛倒，方便插充電線使用"
+            btn.text = "180°\n啟動倒轉"
+            status.text = "目前狀態：正常直立"
+            sub.text = "點擊後將螢幕上下顛倒，方便插充電線使用"
         }
     }
 
