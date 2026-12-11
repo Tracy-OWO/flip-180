@@ -39,14 +39,19 @@ class FlipService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        startForegroundNotification()
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return
         }
-        isRunning = true
-        startForegroundNotification()
-        applyReversePortrait()
-        onStateChanged?.invoke(true)
+        try {
+            applyReversePortrait()
+            isRunning = true
+            onStateChanged?.invoke(true)
+        } catch (_: Throwable) {
+            isRunning = false
+            stopSelf()
+        }
     }
 
     private fun startForegroundNotification() {
